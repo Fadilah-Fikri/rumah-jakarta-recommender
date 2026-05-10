@@ -1,38 +1,33 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { AuthProvider } from './hooks/useAuth'
-import { ProtectedRoute, AdminRoute } from './components/ProtectedRoute'
-import AuthPage from './pages/Auth'
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import Home from './pages/Home';
+import Auth from './pages/Auth';
+import PropertyDetail from './pages/PropertyDetail';
+import ComparePage from './pages/ComparePage';
+import CompareBar from './components/CompareBar';
+import ProtectedRoute from './components/ProtectedRoute';
+import { AuthProvider } from './hooks/UseAuth';
+import AdminDashboard from './pages/AdminDashboard';
+import PropertyForm from './pages/PropertyForm';
 
-// Placeholder pages (akan dibuat di step berikutnya)
-const HomePage    = () => <div className="min-h-screen bg-[#030712] text-white p-8 font-mono text-emerald-400">Home — coming soon (Step 2)</div>
-const DetailPage  = () => <div className="min-h-screen bg-[#030712] text-white p-8 font-mono text-emerald-400">Detail — coming soon (Step 5)</div>
-const AdminPage   = () => <div className="min-h-screen bg-[#030712] text-white p-8 font-mono text-emerald-400">Admin — coming soon (Step 6)</div>
-
-export default function App() {
+function App() {
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <Routes>
-          {/* Public */}
-          <Route path="/auth" element={<AuthPage />} />
-
-          {/* Protected */}
-          <Route path="/" element={
-            <ProtectedRoute><HomePage /></ProtectedRoute>
-          } />
-          <Route path="/properti/:id" element={
-            <ProtectedRoute><DetailPage /></ProtectedRoute>
-          } />
-
-          {/* Admin only */}
-          <Route path="/admin" element={
-            <AdminRoute><AdminPage /></AdminRoute>
-          } />
-
-          {/* Fallback */}
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </AuthProvider>
-    </BrowserRouter>
-  )
+    <AuthProvider>
+      <Router>
+        <div className="relative min-h-screen bg-[#030712]">
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/login" element={<Auth />} />
+            <Route path="/properti/:id" element={<PropertyDetail />} />
+            <Route path="/compare" element={<ComparePage />} />
+            <Route path="/admin" element={<AdminDashboard />} />
+            <Route path="/admin/tambah" element={<PropertyForm />} />
+            <Route path="/admin/edit/:id" element={<PropertyForm />} />
+          </Routes>
+          <CompareBar />
+        </div>
+      </Router>
+    </AuthProvider>
+  );
 }
+
+export default App;
