@@ -5,8 +5,9 @@ export function useAuth() {
 
   const context = useContext(AuthContext)
 
+  // Return safe defaults jika digunakan di luar AuthProvider
   if (!context) {
-    throw new Error('useAuth must be used inside AuthProvider')
+    return { user: null, profile: null, loading: false, isAdmin: false }
   }
 
   return context

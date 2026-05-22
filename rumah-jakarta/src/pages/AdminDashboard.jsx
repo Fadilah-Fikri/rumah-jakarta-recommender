@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '../lib/supabase'; // Pastikan huruf kecil
 import { useNavigate } from 'react-router-dom';
-import { formatHarga } from '../hooks/useProperties'; // Pastikan huruf kecil
+import { formatHarga } from '../hooks/UseProperties'; // Pastikan huruf besar
 import Navbar from '../components/Navbar';
 
 export default function AdminDashboard() {

@@ -2,325 +2,276 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useFilterStore } from '../store/FilterStore'
 import { formatHarga } from '../hooks/UseProperties'
-import { calculateMatchScore } from '../lib/Recommend' 
+import { calculateMatchScore, getRecommendationLabel } from '../lib/Recommend'
 
-const TIPE_COLOR = {
-  rumah:      { bg: 'bg-emerald-400/10', text: 'text-emerald-400',  border: 'border-emerald-400/30' },
-  apartemen:  { bg: 'bg-blue-400/10',   text: 'text-blue-400',     border: 'border-blue-400/30'   },
-  ruko:       { bg: 'bg-amber-400/10',  text: 'text-amber-400',    border: 'border-amber-400/30'  },
-  tanah:      { bg: 'bg-orange-400/10', text: 'text-orange-400',   border: 'border-orange-400/30' },
-  villa:      { bg: 'bg-purple-400/10', text: 'text-purple-400',   border: 'border-purple-400/30' },
+const TIPE_STYLE = {
+  rumah:     { bg: 'rgba(124,58,237,0.15)', color: '#a78bfa', border: 'rgba(124,58,237,0.3)' },
+  apartemen: { bg: 'rgba(59,130,246,0.15)', color: '#93c5fd', border: 'rgba(59,130,246,0.3)' },
+  ruko:      { bg: 'rgba(245,158,11,0.15)', color: '#fcd34d', border: 'rgba(245,158,11,0.3)' },
+  tanah:     { bg: 'rgba(16,185,129,0.15)', color: '#6ee7b7', border: 'rgba(16,185,129,0.3)' },
+  villa:     { bg: 'rgba(236,72,153,0.15)', color: '#f9a8d4', border: 'rgba(236,72,153,0.3)' },
 }
 
-const STATUS_COLOR = {
-  aktif:    'text-emerald-400',
-  terjual:  'text-red-400',
-  nonaktif: 'text-white/30',
-}
-
-function ScoreBadge({ score }) {
-  if (!score) return null
-  const color = score >= 80 ? '#00d4aa' : score >= 60 ? '#60a5fa' : '#f59e0b'
+function ScoreChip({ score }) {
+  if (!score && score !== 0) return null
+  const { label } = getRecommendationLabel(score)
+  const color  = score >= 90 ? '#34d399' : score >= 75 ? '#818cf8' : '#94a3b8'
+  const bg     = score >= 90 ? 'rgba(52,211,153,0.12)'  : score >= 75 ? 'rgba(129,140,248,0.12)' : 'rgba(148,163,184,0.08)'
+  const border = score >= 90 ? 'rgba(52,211,153,0.3)'   : score >= 75 ? 'rgba(129,140,248,0.3)'  : 'rgba(148,163,184,0.2)'
   return (
-    <div
-      className="absolute top-3 right-3 flex items-center justify-center z-10"
-      title={`Skor kecocokan: ${score}%`}
-    >
-      <svg width="44" height="44" viewBox="0 0 44 44">
-        <circle cx="22" cy="22" r="18" fill="rgba(3,7,18,0.85)" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
-        <circle
-          cx="22" cy="22" r="15"
-          fill="none" stroke={color} strokeWidth="2.5"
-          strokeDasharray={`${(score / 100) * 94.2} 94.2`}
-          strokeLinecap="round"
-          transform="rotate(-90 22 22)"
-          opacity="0.8"
-        />
-        <text x="22" y="26" textAnchor="middle" fill={color} fontSize="10" fontFamily="monospace" fontWeight="bold">
-          {score}%
-        </text>
-      </svg>
+    <div className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold"
+      style={{ background: bg, border: `1px solid ${border}`, color }}>
+      <span>{score}%</span>
+      <span className="opacity-70">{label}</span>
     </div>
   )
 }
 
-function WishlistBtn({ active, onClick }) {
+function ActionBtn({ active, onClick, activeStyle, icon, title }) {
   return (
-    <button
-      onClick={(e) => { e.stopPropagation(); onClick() }}
-      className={`p-1.5 rounded transition-all duration-200 border ${
-        active
-          ? 'border-red-400/50 bg-red-400/10 text-red-400'
-          : 'border-white/10 bg-white/5 text-white/30 hover:text-red-400 hover:border-red-400/30'
-      }`}
-      title={active ? 'Hapus dari wishlist' : 'Simpan ke wishlist'}
-    >
-      <svg width="14" height="14" viewBox="0 0 24 24" fill={active ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
-        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
-      </svg>
+    <button onClick={(e) => { e.stopPropagation(); onClick() }} title={title}
+      className="w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200"
+      style={active ? activeStyle : { background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.4)' }}
+      onMouseEnter={e => { if (!active) { e.currentTarget.style.background = 'rgba(255,255,255,0.1)'; e.currentTarget.style.color = 'rgba(255,255,255,0.8)' } }}
+      onMouseLeave={e => { if (!active) { e.currentTarget.style.background = 'rgba(255,255,255,0.06)'; e.currentTarget.style.color = 'rgba(255,255,255,0.4)' } }}>
+      {icon}
     </button>
   )
 }
 
-function CompareBtn({ active, onClick, disabled }) {
-  return (
-    <button
-      onClick={(e) => { e.stopPropagation(); onClick() }}
-      disabled={disabled && !active}
-      className={`p-1.5 rounded transition-all duration-200 border text-[10px] font-mono ${
-        active
-          ? 'border-cyan-400/50 bg-cyan-400/10 text-cyan-400'
-          : disabled
-          ? 'border-white/5 text-white/15 cursor-not-allowed'
-          : 'border-white/10 bg-white/5 text-white/30 hover:text-cyan-400 hover:border-cyan-400/30'
-      }`}
-      title={active ? 'Hapus dari perbandingan' : disabled ? 'Maks 3 properti' : 'Bandingkan'}
-    >
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <path d="M18 20V10M12 20V4M6 20v-6"/>
-      </svg>
-    </button>
-  )
-}
-
-// ── Grid Card ────────────────────────────────────────────────
 function GridCard({ property, onWishlist, isWishlisted, score }) {
   const navigate = useNavigate()
   const { compareList, toggleCompare } = useFilterStore()
   const [imgErr, setImgErr] = useState(false)
   const inCompare = compareList.includes(property.id)
-  const tipe = TIPE_COLOR[property.tipe] ?? TIPE_COLOR.rumah
-  const foto = !imgErr && property.foto_urls?.[0]
+  const tipe = TIPE_STYLE[property.tipe] ?? TIPE_STYLE.rumah
+  // Guard robust: pastikan array dan URL valid (bukan null/undefined/string kosong)
+  const fotoRaw = Array.isArray(property.foto_urls) ? property.foto_urls[0] : property.foto_urls?.[0]
+  const foto = !imgErr && fotoRaw && typeof fotoRaw === 'string' && fotoRaw.startsWith('http') ? fotoRaw : null
 
   return (
-    <article
-      onClick={() => navigate(`/properti/${property.id}`)}
-      className="relative rounded-lg border border-white/8 overflow-hidden cursor-pointer group
-        transition-all duration-300 hover:border-emerald-400/30 hover:-translate-y-0.5"
-      style={{ background: 'rgba(3,7,18,0.85)', backdropFilter: 'blur(12px)' }}
-    >
-      {/* Image */}
-      <div className="relative h-44 overflow-hidden bg-white/4">
+    <article onClick={() => navigate(`/properti/${property.id}`)}
+      className="group cursor-pointer rounded-2xl overflow-hidden transition-all duration-300 hover:-translate-y-1"
+      style={{ background: '#16112a', border: '1px solid rgba(255,255,255,0.07)', boxShadow: '0 4px 24px rgba(0,0,0,0.3)' }}
+      onMouseEnter={e => e.currentTarget.style.boxShadow = '0 8px 40px rgba(124,58,237,0.15), 0 4px 24px rgba(0,0,0,0.4)'}
+      onMouseLeave={e => e.currentTarget.style.boxShadow = '0 4px 24px rgba(0,0,0,0.3)'}>
+
+      <div className="relative h-48 overflow-hidden" style={{ background: '#0c0a14' }}>
         {foto ? (
-          <img
-            src={foto} alt={property.nama}
-            onError={() => setImgErr(true)}
-            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-          />
+          <img src={foto} alt={property.nama} onError={() => setImgErr(true)}
+            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
         ) : (
           <div className="w-full h-full flex items-center justify-center">
-            <span className="text-4xl opacity-20">🏠</span>
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="1">
+              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>
+            </svg>
           </div>
         )}
-
-        {/* Gradient overlay */}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#030712] via-transparent to-transparent opacity-80" />
-
-        {/* Tipe badge */}
-        <div className={`absolute top-3 left-3 px-2 py-0.5 rounded text-[10px] font-mono border ${tipe.bg} ${tipe.text} ${tipe.border}`}>
-          {property.tipe}
+        <div className="absolute inset-0" style={{ background: 'linear-gradient(to top, rgba(22,17,42,0.9) 0%, transparent 50%)' }} />
+        <div className="absolute top-3 left-3 right-3 flex items-start justify-between">
+          <span className="px-2.5 py-1 rounded-lg text-[11px] font-semibold capitalize"
+            style={{ background: tipe.bg, color: tipe.color, border: `1px solid ${tipe.border}` }}>
+            {property.tipe}
+          </span>
+          <ScoreChip score={score} />
         </div>
-
-        {/* Score badge */}
-        <ScoreBadge score={score} />
-
-        {/* Status dot */}
         {property.status !== 'aktif' && (
-          <div className={`absolute bottom-3 left-3 text-[10px] font-mono ${STATUS_COLOR[property.status]}`}>
-            ● {property.status}
+          <div className="absolute bottom-3 left-3 px-2 py-0.5 rounded-md text-[10px] font-semibold"
+            style={{
+              background: property.status === 'terjual' ? 'rgba(239,68,68,0.2)' : 'rgba(100,116,139,0.2)',
+              color: property.status === 'terjual' ? '#fca5a5' : '#94a3b8',
+              border: `1px solid ${property.status === 'terjual' ? 'rgba(239,68,68,0.3)' : 'rgba(100,116,139,0.3)'}`,
+            }}>
+            {property.status === 'terjual' ? 'Terjual' : 'Nonaktif'}
           </div>
         )}
       </div>
 
-      {/* Content */}
-      <div className="p-4 space-y-3">
-        <div>
-          <h3 className="text-sm font-medium text-white leading-tight line-clamp-1 group-hover:text-emerald-400 transition-colors"
-            style={{ fontFamily: "'Syne', sans-serif" }}>
+      <div className="p-4">
+        <div className="mb-3">
+          <h3 className="font-semibold text-white text-sm leading-snug line-clamp-1 mb-1 group-hover:text-violet-300 transition-colors">
             {property.nama}
           </h3>
-          <p className="text-[11px] text-white/35 font-mono mt-0.5 flex items-center gap-1">
-            <span className="text-emerald-400/50">◎</span>
+          <div className="flex items-center gap-1 text-xs text-white/40">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+            </svg>
             {property.kecamatan}, {property.kota_wilayah?.replace('Jakarta ', 'Jkt ')}
-          </p>
+          </div>
         </div>
 
-        {/* Price */}
-        <p className="text-lg font-bold tabular-nums"
-          style={{
-            fontFamily: 'monospace',
-            background: 'linear-gradient(90deg, #ffffff, #00d4aa)',
-            WebkitBackgroundClip: 'text',
-            WebkitTextFillColor: 'transparent',
-          }}>
-          {formatHarga(property.harga)}
-        </p>
+        <div className="mb-3">
+          <p className="text-lg font-bold text-gradient">{formatHarga(property.harga)}</p>
+        </div>
 
-        {/* Specs */}
-        <div className="flex items-center gap-3 text-[11px] text-white/35 font-mono">
+        <div className="flex items-center gap-3 mb-4 pb-3" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
           {property.kamar_tidur > 0 && (
-            <span className="flex items-center gap-1">
-              <span className="text-white/20">🛏</span> {property.kamar_tidur}
-            </span>
+            <div className="flex items-center gap-1 text-xs text-white/50">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <path d="M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 16h20"/>
+              </svg>
+              {property.kamar_tidur} KT
+            </div>
           )}
           {property.kamar_mandi > 0 && (
-            <span className="flex items-center gap-1">
-              <span className="text-white/20">🚿</span> {property.kamar_mandi}
-            </span>
+            <div className="flex items-center gap-1 text-xs text-white/50">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <path d="M9 6 6.5 3.5a1.5 1.5 0 0 0-1-.5C4.683 3 4 3.683 4 4.5V17a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>
+                <line x1="10" y1="5" x2="8" y2="7"/><line x1="2" y1="12" x2="22" y2="12"/>
+              </svg>
+              {property.kamar_mandi} KM
+            </div>
           )}
           {property.luas_bangunan > 0 && (
-            <span className="flex items-center gap-1">
-              <span className="text-white/20">⬡</span> {property.luas_bangunan}m²
-            </span>
+            <div className="flex items-center gap-1 text-xs text-white/50">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <rect x="3" y="3" width="18" height="18" rx="2"/>
+              </svg>
+              {property.luas_bangunan} m²
+            </div>
           )}
           {property.sertifikat && (
-            <span className="ml-auto text-white/25 border border-white/10 px-1.5 py-0.5 rounded">
+            <span className="ml-auto text-[10px] font-medium px-2 py-0.5 rounded-md"
+              style={{ background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.4)' }}>
               {property.sertifikat}
             </span>
           )}
         </div>
 
-        {/* Actions */}
-        <div className="flex items-center justify-between pt-1 border-t border-white/6">
+        <div className="flex items-center justify-between">
           <div className="flex gap-1.5">
-            <WishlistBtn active={isWishlisted} onClick={() => onWishlist(property.id)} />
-            <CompareBtn
-              active={inCompare}
-              onClick={() => toggleCompare(property.id)}
-              disabled={compareList.length >= 3}
+            <ActionBtn active={isWishlisted} onClick={() => onWishlist(property.id)}
+              title={isWishlisted ? 'Hapus dari wishlist' : 'Simpan ke wishlist'}
+              activeStyle={{ background: 'rgba(239,68,68,0.15)', color: '#f87171', border: '1px solid rgba(239,68,68,0.3)' }}
+              icon={<svg width="14" height="14" viewBox="0 0 24 24" fill={isWishlisted ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>}
+            />
+            <ActionBtn active={inCompare}
+              onClick={() => { if (!inCompare && compareList.length >= 3) return; toggleCompare(property.id) }}
+              title={inCompare ? 'Hapus dari perbandingan' : compareList.length >= 3 ? 'Maks 3 properti' : 'Bandingkan'}
+              activeStyle={{ background: 'rgba(245,158,11,0.15)', color: '#fbbf24', border: '1px solid rgba(245,158,11,0.3)' }}
+              icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>}
             />
           </div>
-          <span className="text-[10px] font-mono text-white/20 group-hover:text-emerald-400/50 transition-colors">
-            Detail →
+          <span className="text-xs text-white/30 group-hover:text-violet-400 transition-colors flex items-center gap-1">
+            Lihat detail
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
           </span>
         </div>
       </div>
-
-      {/* Hover glow */}
-      <div className="absolute inset-0 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none"
-        style={{ boxShadow: 'inset 0 0 0 1px rgba(0,212,170,0.15), 0 0 20px rgba(0,212,170,0.05)' }} />
     </article>
   )
 }
 
-// ── List Card ────────────────────────────────────────────────
 function ListCard({ property, onWishlist, isWishlisted, score }) {
   const navigate = useNavigate()
   const { compareList, toggleCompare } = useFilterStore()
   const [imgErr, setImgErr] = useState(false)
   const inCompare = compareList.includes(property.id)
-  const tipe = TIPE_COLOR[property.tipe] ?? TIPE_COLOR.rumah
-  const foto = !imgErr && property.foto_urls?.[0]
+  const tipe = TIPE_STYLE[property.tipe] ?? TIPE_STYLE.rumah
+  const fotoRaw = Array.isArray(property.foto_urls) ? property.foto_urls[0] : property.foto_urls?.[0]
+  const foto = !imgErr && fotoRaw && typeof fotoRaw === 'string' && fotoRaw.startsWith('http') ? fotoRaw : null
 
   return (
-    <article
-      onClick={() => navigate(`/properti/${property.id}`)}
-      className="flex gap-4 p-4 rounded-lg border border-white/8 cursor-pointer group
-        transition-all duration-300 hover:border-emerald-400/25"
-      style={{ background: 'rgba(3,7,18,0.85)', backdropFilter: 'blur(12px)' }}
-    >
-      {/* Thumbnail */}
-      <div className="relative w-36 h-24 flex-shrink-0 rounded overflow-hidden bg-white/4">
+    <article onClick={() => navigate(`/properti/${property.id}`)}
+      className="group cursor-pointer rounded-2xl overflow-hidden flex gap-0 transition-all duration-300"
+      style={{ background: '#16112a', border: '1px solid rgba(255,255,255,0.07)', boxShadow: '0 2px 16px rgba(0,0,0,0.25)' }}
+      onMouseEnter={e => { e.currentTarget.style.borderColor = 'rgba(124,58,237,0.3)'; e.currentTarget.style.boxShadow = '0 4px 24px rgba(124,58,237,0.1)' }}
+      onMouseLeave={e => { e.currentTarget.style.borderColor = 'rgba(255,255,255,0.07)'; e.currentTarget.style.boxShadow = '0 2px 16px rgba(0,0,0,0.25)' }}>
+
+      <div className="relative w-40 sm:w-52 flex-shrink-0 overflow-hidden" style={{ background: '#0c0a14' }}>
         {foto ? (
           <img src={foto} alt={property.nama} onError={() => setImgErr(true)}
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-3xl opacity-20">🏠</div>
+          <div className="w-full h-full flex items-center justify-center">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="1">
+              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+            </svg>
+          </div>
         )}
-        <div className={`absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded text-[10px] font-mono border ${tipe.bg} ${tipe.text} ${tipe.border}`}>
+        <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-semibold capitalize"
+          style={{ background: tipe.bg, color: tipe.color, border: `1px solid ${tipe.border}` }}>
           {property.tipe}
-        </div>
-        {score && (
-          <div className="absolute bottom-1.5 right-1.5">
-            <ScoreBadge score={score} />
-          </div>
-        )}
+        </span>
       </div>
 
-      {/* Info */}
-      <div className="flex-1 min-w-0 flex flex-col justify-between">
+      <div className="flex-1 min-w-0 p-4 flex flex-col justify-between">
         <div>
-          <h3 className="text-sm font-medium text-white group-hover:text-emerald-400 transition-colors truncate"
-            style={{ fontFamily: "'Syne', sans-serif" }}>
-            {property.nama}
-          </h3>
-          <p className="text-[11px] text-white/35 font-mono mt-0.5">
-            ◎ {property.kecamatan}, {property.kota_wilayah}
-          </p>
+          <div className="flex items-start justify-between gap-2 mb-1">
+            <h3 className="font-semibold text-white text-sm leading-snug line-clamp-1 group-hover:text-violet-300 transition-colors">
+              {property.nama}
+            </h3>
+            <ScoreChip score={score} />
+          </div>
+          <div className="flex items-center gap-1 text-xs text-white/40 mb-2">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+            </svg>
+            {property.kecamatan}, {property.kota_wilayah}
+          </div>
+          <p className="text-base font-bold text-gradient">{formatHarga(property.harga)}</p>
         </div>
 
-        <div className="flex items-center gap-4 mt-2">
-          <p className="text-base font-bold tabular-nums"
-            style={{
-              fontFamily: 'monospace',
-              background: 'linear-gradient(90deg, #fff, #00d4aa)',
-              WebkitBackgroundClip: 'text',
-              WebkitTextFillColor: 'transparent',
-            }}>
-            {formatHarga(property.harga)}
-          </p>
-          <div className="flex items-center gap-3 text-[11px] text-white/30 font-mono">
-            {property.kamar_tidur > 0  && <span>🛏 {property.kamar_tidur}</span>}
-            {property.kamar_mandi > 0  && <span>🚿 {property.kamar_mandi}</span>}
-            {property.luas_bangunan > 0 && <span>⬡ {property.luas_bangunan}m²</span>}
-            {property.sertifikat && <span className="border border-white/10 px-1.5 py-0.5 rounded">{property.sertifikat}</span>}
+        <div className="flex items-center justify-between mt-3 pt-3" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+          <div className="flex items-center gap-3 text-xs text-white/40">
+            {property.kamar_tidur > 0  && <span>{property.kamar_tidur} KT</span>}
+            {property.kamar_mandi > 0  && <span>{property.kamar_mandi} KM</span>}
+            {property.luas_bangunan > 0 && <span>{property.luas_bangunan} m²</span>}
+            {property.sertifikat && (
+              <span className="px-1.5 py-0.5 rounded text-[10px]" style={{ background: 'rgba(255,255,255,0.06)' }}>
+                {property.sertifikat}
+              </span>
+            )}
+          </div>
+          <div className="flex gap-1.5">
+            <ActionBtn active={isWishlisted} onClick={() => onWishlist(property.id)} title="Wishlist"
+              activeStyle={{ background: 'rgba(239,68,68,0.15)', color: '#f87171', border: '1px solid rgba(239,68,68,0.3)' }}
+              icon={<svg width="13" height="13" viewBox="0 0 24 24" fill={isWishlisted ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>}
+            />
+            <ActionBtn active={inCompare}
+              onClick={() => { if (!inCompare && compareList.length >= 3) return; toggleCompare(property.id) }}
+              title="Bandingkan"
+              activeStyle={{ background: 'rgba(245,158,11,0.15)', color: '#fbbf24', border: '1px solid rgba(245,158,11,0.3)' }}
+              icon={<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>}
+            />
           </div>
         </div>
-      </div>
-
-      {/* Actions */}
-      <div className="flex flex-col items-end justify-between flex-shrink-0">
-        <div className="flex gap-1.5">
-          <WishlistBtn active={isWishlisted} onClick={() => onWishlist(property.id)} />
-          <CompareBtn active={inCompare} onClick={() => toggleCompare(property.id)} disabled={compareList.length >= 3} />
-        </div>
-        <span className="text-[10px] font-mono text-white/20 group-hover:text-emerald-400/50 transition-colors">Detail →</span>
       </div>
     </article>
   )
 }
 
-// ── Skeleton loader ─────────────────────────────────────────
 export function PropertySkeleton({ mode = 'grid' }) {
   if (mode === 'list') return (
-    <div className="flex gap-4 p-4 rounded-lg border border-white/6 animate-pulse"
-      style={{ background: 'rgba(3,7,18,0.6)' }}>
-      <div className="w-36 h-24 rounded bg-white/5 flex-shrink-0" />
-      <div className="flex-1 space-y-2">
-        <div className="h-3 w-2/3 rounded bg-white/5" />
-        <div className="h-2 w-1/3 rounded bg-white/5" />
-        <div className="h-4 w-1/4 rounded bg-white/5 mt-3" />
+    <div className="rounded-2xl overflow-hidden flex" style={{ background: '#16112a', border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div className="w-52 h-32 skeleton flex-shrink-0" />
+      <div className="flex-1 p-4 space-y-3">
+        <div className="h-4 w-2/3 rounded-lg skeleton" />
+        <div className="h-3 w-1/3 rounded-lg skeleton" />
+        <div className="h-5 w-1/4 rounded-lg skeleton mt-2" />
       </div>
     </div>
   )
   return (
-    <div className="rounded-lg border border-white/6 overflow-hidden animate-pulse"
-      style={{ background: 'rgba(3,7,18,0.6)' }}>
-      <div className="h-44 bg-white/5" />
+    <div className="rounded-2xl overflow-hidden" style={{ background: '#16112a', border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div className="h-48 skeleton" />
       <div className="p-4 space-y-3">
-        <div className="h-3 w-3/4 rounded bg-white/5" />
-        <div className="h-2 w-1/2 rounded bg-white/5" />
-        <div className="h-5 w-2/5 rounded bg-white/5" />
-        <div className="flex gap-2">
-          <div className="h-2 w-8 rounded bg-white/5" />
-          <div className="h-2 w-8 rounded bg-white/5" />
-          <div className="h-2 w-12 rounded bg-white/5" />
+        <div className="h-4 w-3/4 rounded-lg skeleton" />
+        <div className="h-3 w-1/2 rounded-lg skeleton" />
+        <div className="h-5 w-2/5 rounded-lg skeleton" />
+        <div className="flex gap-3 mt-2">
+          <div className="h-3 w-10 rounded skeleton" />
+          <div className="h-3 w-10 rounded skeleton" />
+          <div className="h-3 w-14 rounded skeleton" />
         </div>
       </div>
     </div>
   )
 }
 
-// ── Export main card component ───────────────────────────────
 export default function PropertyCard({ property, viewMode = 'grid', onWishlist, isWishlisted }) {
-  // 2. Ambil state filter dari Zustand Store
   const { filters } = useFilterStore()
-  
-  // 3. Kalkulasi score secara dinamis (tanpa perlu dilempar dari parent komponen)
   const score = calculateMatchScore(property, filters)
-
-  if (viewMode === 'list') {
-    return <ListCard property={property} onWishlist={onWishlist} isWishlisted={isWishlisted} score={score} />
-  }
+  if (viewMode === 'list') return <ListCard property={property} onWishlist={onWishlist} isWishlisted={isWishlisted} score={score} />
   return <GridCard property={property} onWishlist={onWishlist} isWishlisted={isWishlisted} score={score} />
 }

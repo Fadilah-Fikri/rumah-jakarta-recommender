@@ -1,4 +1,5 @@
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
+import { useEffect } from 'react';
 import L from 'leaflet';
 import { useNavigate } from 'react-router-dom';
 import { formatHarga } from '../hooks/UseProperties';
@@ -28,9 +29,12 @@ const createCustomIcon = (score) => {
   });
 };
 
+// ChangeView hanya set view sekali saat center berubah, bukan setiap render
 function ChangeView({ center }) {
   const map = useMap();
-  map.setView(center, 12, { animate: true });
+  useEffect(() => {
+    map.setView(center, 12, { animate: true });
+  }, [map, center[0], center[1]]);
   return null;
 }
 

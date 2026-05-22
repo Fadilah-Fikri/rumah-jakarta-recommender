@@ -1,10 +1,10 @@
 import { createClient } from '@supabase/supabase-js'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim()
 
 if (!supabaseUrl || !supabaseAnonKey) {
-  throw new Error('Missing Supabase environment variables. Check your .env file.')
+  console.warn('⚠️ Missing Supabase environment variables. Check your .env file.')
 }
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
@@ -14,6 +14,15 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     detectSessionInUrl: true,
   },
 })
+
+// Test koneksi saat startup (hanya di development)
+if (import.meta.env.DEV) {
+  supabase.from('properties').select('id', { count: 'exact', head: true })
+    .then(({ count, error }) => {
+      if (error) console.error('❌ Supabase connection error:', error.message)
+      else console.log(`✅ Supabase connected — ${count} properties found`)
+    })
+}
 
 // Auth helpers
 export const signUp = async ({ email, password, nama }) => {
@@ -90,12 +99,13 @@ export const getWishlist = async (userId) => {
 }
 
 export const toggleWishlist = async (userId, propertyId) => {
+  // Gunakan maybeSingle() agar tidak throw error saat row tidak ditemukan
   const { data: existing } = await supabase
     .from('wishlist')
     .select('id')
     .eq('user_id', userId)
     .eq('property_id', propertyId)
-    .single()
+    .maybeSingle()
 
   if (existing) {
     const { error } = await supabase.from('wishlist').delete().eq('id', existing.id)

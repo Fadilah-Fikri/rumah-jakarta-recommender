@@ -1,0 +1,36 @@
+name: Keep Supabase Alive
+
+# Jalankan setiap 4 hari sekali (jam 08:00 WIB = 01:00 UTC)
+# Ini mencegah Supabase mem-pause project karena inaktivitas 7 hari
+on:
+  schedule:
+    - cron: '0 1 */4 * *'
+
+  # Bisa juga dijalankan manual dari tab Actions di GitHub
+  workflow_dispatch:
+
+jobs:
+  ping:
+    name: Ping Supabase Database
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Query Supabase (keep-alive ping)
+        run: |
+          RESPONSE=$(curl -s -o /dev/null -w "%{http_code}" \
+            "${{ secrets.SUPABASE_URL }}/rest/v1/properties?select=id&limit=1&status=eq.aktif" \
+            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}")
+
+          echo "HTTP Status: $RESPONSE"
+
+          if [ "$RESPONSE" = "200" ]; then
+            echo "✅ Supabase aktif dan merespons dengan baik."
+          else
+            echo "⚠️  Supabase merespons dengan status $RESPONSE"
+            exit 1
+          fi
+
+      - name: Log waktu ping
+        run: |
+          echo "Ping dilakukan pada: $(TZ='Asia/Jakarta' date '+%Y-%m-%d %H:%M:%S WIB')"
